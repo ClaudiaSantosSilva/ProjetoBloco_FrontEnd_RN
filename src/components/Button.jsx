@@ -15,7 +15,7 @@ export default function Button({ ariaLabel, onPress, children, style }) {
       {typeof children === "string" ? (
         <Text
           style={[
-            Platform.OS === "android" ? { textTransform: "uppercase" } : null
+            Platform.OS === "android" ? { textTransform: "uppercase" } : null,
           ]}
         >
           {children}
