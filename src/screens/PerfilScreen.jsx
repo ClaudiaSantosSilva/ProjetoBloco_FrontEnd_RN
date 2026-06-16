@@ -9,6 +9,7 @@ import {
   StyleSheet,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import { useNavigation } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { loadAuth, clearAuth, listarPacotes, cancelarPacote } from "../services/authClient";
@@ -47,6 +48,7 @@ export default function PerfilScreen() {
   const navigation = useNavigation();
   const [auth, setAuth] = useState(null);
   const [pacotes, setPacotes] = useState([]);
+  const [foto, setFoto] = useState(null);
 
   useEffect(() => {
     const carregar = async () => {
@@ -84,6 +86,26 @@ export default function PerfilScreen() {
     navigation.navigate(Routes.HOME);
   };
 
+  const aoTirarFoto = async () => {
+    try {
+      const permissao = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permissao.granted) return;
+
+      const resultado = await ImagePicker.launchCameraAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.7,
+      });
+
+      if (!resultado.canceled) {
+        setFoto(resultado.assets[0].uri);
+      }
+    } catch {
+      return;
+    }
+  };
+
   return (
     <View style={styles.tela}>
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -108,9 +130,20 @@ export default function PerfilScreen() {
             </View>
 
             <View style={styles.userHeader}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarTexto}>{iniciais}</Text>
-              </View>
+              <Pressable
+                style={styles.avatar}
+                accessibilityLabel="Alterar foto de perfil"
+                onPress={aoTirarFoto}
+              >
+                {foto ? (
+                  <Image source={{ uri: foto }} style={styles.avatarImagem} />
+                ) : (
+                  <Text style={styles.avatarTexto}>{iniciais}</Text>
+                )}
+                <View style={styles.avatarCameraOverlay}>
+                  <Ionicons name="camera" size={14} color={colors.branco} />
+                </View>
+              </Pressable>
               <View style={styles.userInfo}>
                 <Text style={styles.userNome}>{nomeUsuario}</Text>
                 <Text style={styles.userEmail}>{emailUsuario}</Text>
@@ -307,11 +340,26 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255,255,255,0.22)",
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+  },
+  avatarImagem: {
+    width: "100%",
+    height: "100%",
   },
   avatarTexto: {
     color: colors.branco,
     fontSize: 20,
     fontWeight: "700",
+  },
+  avatarCameraOverlay: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 18,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   userInfo: {
     flex: 1,
