@@ -11,9 +11,16 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { loadAuth, clearAuth, listarPacotes, cancelarPacote } from "../services/authClient";
+import {
+  loadAuth,
+  clearAuth,
+  listarPacotes,
+  cancelarPacote,
+} from "../services/authClient";
 import { colors, fundoViagem } from "../theme";
 import Routes from "../routes/Routes";
+import { Camera } from "expo-camera";
+import Button from "../components/Button";
 
 function formatarData(iso) {
   return new Date(`${iso}T00:00:00`).toLocaleDateString("pt-BR");
@@ -35,7 +42,8 @@ function iniciaisDoUsuario(auth) {
   const nome = auth?.displayName?.trim();
   if (nome) {
     const partes = nome.split(/\s+/).filter(Boolean);
-    if (partes.length > 1) return `${partes[0][0]}${partes[1][0]}`.toUpperCase();
+    if (partes.length > 1)
+      return `${partes[0][0]}${partes[1][0]}`.toUpperCase();
     return partes[0].slice(0, 2).toUpperCase();
   }
   const email = auth?.email?.trim();
@@ -47,6 +55,19 @@ export default function PerfilScreen() {
   const navigation = useNavigation();
   const [auth, setAuth] = useState(null);
   const [pacotes, setPacotes] = useState([]);
+  const [hasPermission, setHasPermission] = useState(null);
+  const [cameraRef, setCameraRef] = useState(null);
+  const [photoUri, setPhotoUri] = useState(null);
+
+  useEffect(() => {
+    (async () => {
+      const { status } = await Camera.requestCameraPermissionsAsync();
+      setHasPermission(status === "granted");
+    })();
+  }, []);
+
+  if (hasPermission === null) return <View />;
+  if (hasPermission === false) return <Text>Permissão negada</Text>;
 
   useEffect(() => {
     const carregar = async () => {
@@ -109,7 +130,26 @@ export default function PerfilScreen() {
 
             <View style={styles.userHeader}>
               <View style={styles.avatar}>
-                <Text style={styles.avatarTexto}>{iniciais}</Text>
+                {photoUri ? (
+                  <Image
+                    source={{ uri: photoUri }}
+                    //style={{ width: 100, height: 100, borderRadius: 50 }}
+                    style={styles.photo}
+                  />
+                ) : (
+                  <Text style={styles.avatarTexto}>{iniciais}</Text>
+                )}
+
+                <Camera style={{ flex: 1 }} ref={setCameraRef} />
+                <Button
+                  ariaLabel="Tirar Foto"
+                  onPress={async () => {
+                    if (cameraRef) {
+                      const photo = await cameraRef.takePictureAsync();
+                      setPhotoUri(photo.uri);
+                    }
+                  }}
+                />
               </View>
               <View style={styles.userInfo}>
                 <Text style={styles.userNome}>{nomeUsuario}</Text>
@@ -125,7 +165,11 @@ export default function PerfilScreen() {
 
             <View style={styles.infoList}>
               <View style={styles.infoItem}>
-                <Ionicons name="person-outline" size={22} color={colors.verde} />
+                <Ionicons
+                  name="person-outline"
+                  size={22}
+                  color={colors.verde}
+                />
                 <View>
                   <Text style={styles.infoLabel}>Nome</Text>
                   <Text style={styles.infoValor}>{nomeUsuario}</Text>
@@ -143,33 +187,49 @@ export default function PerfilScreen() {
 
             <View style={styles.summaryBox}>
               <Text style={styles.summaryLabel}>Total em pacotes</Text>
-              <Text style={styles.summaryValor}>{formatarMoeda(totalInvestido)}</Text>
+              <Text style={styles.summaryValor}>
+                {formatarMoeda(totalInvestido)}
+              </Text>
             </View>
           </View>
 
           <View style={styles.historySection}>
             <View style={styles.sectionTitle}>
               <Text style={styles.cardTitulo}>Historico de pacotes</Text>
-              <Text style={styles.sectionContagem}>{pacotes.length} compras</Text>
+              <Text style={styles.sectionContagem}>
+                {pacotes.length} compras
+              </Text>
             </View>
 
             <View style={styles.packageList}>
               {pacotes.map((pacote) => {
                 const cancelavel =
-                  pacote.status === "Confirmado" && podeCancelar(pacote.dataViagem);
+                  pacote.status === "Confirmado" &&
+                  podeCancelar(pacote.dataViagem);
 
                 return (
                   <View style={styles.packageCard} key={pacote.id}>
-                    <Image style={styles.packageImage} source={{ uri: pacote.imagem }} />
+                    <Image
+                      style={styles.packageImage}
+                      source={{ uri: pacote.imagem }}
+                    />
 
                     <View style={styles.packageInfo}>
                       <View style={styles.packageTop}>
                         <View style={styles.packageTopInfo}>
-                          <Text style={styles.packageDestino}>{pacote.destino}</Text>
+                          <Text style={styles.packageDestino}>
+                            {pacote.destino}
+                          </Text>
                           {pacote.hotel && (
                             <View style={styles.linhaIcone}>
-                              <Ionicons name="business-outline" size={18} color={colors.verde} />
-                              <Text style={styles.packageHotel}>{pacote.hotel}</Text>
+                              <Ionicons
+                                name="business-outline"
+                                size={18}
+                                color={colors.verde}
+                              />
+                              <Text style={styles.packageHotel}>
+                                {pacote.hotel}
+                              </Text>
                             </View>
                           )}
                         </View>
@@ -195,32 +255,60 @@ export default function PerfilScreen() {
 
                       <View style={styles.packageDetails}>
                         <View style={styles.linhaIcone}>
-                          <Ionicons name="calendar-outline" size={18} color={colors.verde} />
-                          <Text style={styles.detalheTexto}>{formatarData(pacote.dataViagem)}</Text>
+                          <Ionicons
+                            name="calendar-outline"
+                            size={18}
+                            color={colors.verde}
+                          />
+                          <Text style={styles.detalheTexto}>
+                            {formatarData(pacote.dataViagem)}
+                          </Text>
                         </View>
                         <View style={styles.linhaIcone}>
-                          <Ionicons name="people-outline" size={18} color={colors.verde} />
+                          <Ionicons
+                            name="people-outline"
+                            size={18}
+                            color={colors.verde}
+                          />
                           <Text style={styles.detalheTexto}>
-                            {pacote.viajantes} viajante{pacote.viajantes > 1 ? "s" : ""}
+                            {pacote.viajantes} viajante
+                            {pacote.viajantes > 1 ? "s" : ""}
                           </Text>
                         </View>
                         {pacote.carro && (
                           <View style={styles.linhaIcone}>
-                            <Ionicons name="car-outline" size={18} color={colors.verde} />
-                            <Text style={styles.detalheTexto}>{pacote.carro}</Text>
+                            <Ionicons
+                              name="car-outline"
+                              size={18}
+                              color={colors.verde}
+                            />
+                            <Text style={styles.detalheTexto}>
+                              {pacote.carro}
+                            </Text>
                           </View>
                         )}
                         {pacote.passeio && (
                           <View style={styles.linhaIcone}>
-                            <Ionicons name="trail-sign-outline" size={18} color={colors.verde} />
-                            <Text style={styles.detalheTexto}>{pacote.passeio}</Text>
+                            <Ionicons
+                              name="trail-sign-outline"
+                              size={18}
+                              color={colors.verde}
+                            />
+                            <Text style={styles.detalheTexto}>
+                              {pacote.passeio}
+                            </Text>
                           </View>
                         )}
-                        <Text style={styles.packageValor}>{formatarMoeda(pacote.valor)}</Text>
+                        <Text style={styles.packageValor}>
+                          {formatarMoeda(pacote.valor)}
+                        </Text>
                       </View>
 
                       <Pressable
-                        style={[styles.cancelButton, !cancelavel && styles.cancelButtonDisabled]}
+                        style={[
+                          styles.cancelButton,
+                          !cancelavel && styles.cancelButtonDisabled,
+                        ]}
                         disabled={!cancelavel}
                         onPress={() => aoCancelar(pacote.id)}
                       >
@@ -230,7 +318,9 @@ export default function PerfilScreen() {
                             !cancelavel && styles.cancelTextoDisabled,
                           ]}
                         >
-                          {cancelavel ? "Cancelar pacote" : "Cancelamento indisponivel"}
+                          {cancelavel
+                            ? "Cancelar pacote"
+                            : "Cancelamento indisponivel"}
                         </Text>
                       </Pressable>
                     </View>
@@ -299,14 +389,19 @@ const styles = StyleSheet.create({
     marginTop: 24,
   },
   avatar: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 100,
+    height: 100,
+    borderRadius: 50,
     backgroundColor: "rgba(15,30,15,0.85)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.22)",
     alignItems: "center",
     justifyContent: "center",
+  },
+  photo: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
   },
   avatarTexto: {
     color: colors.branco,
