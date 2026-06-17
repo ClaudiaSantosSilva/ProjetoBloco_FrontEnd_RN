@@ -33,7 +33,7 @@ export default function AuthForm({ mode, onSuccess }) {
       const auth = isRegister
         ? await register({ email, password: senha, displayName: displayName.trim() })
         : await login({ email, password: senha });
-      await resgatarPacotePendente();
+      await resgatarPacotePendente(auth);
       onSuccess && onSuccess(auth);
     } catch (e) {
       setErro(e.message || "Não foi possível concluir. Tente novamente.");

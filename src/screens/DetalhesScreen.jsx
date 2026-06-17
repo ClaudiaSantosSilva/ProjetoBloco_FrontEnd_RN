@@ -19,9 +19,9 @@ import { aeroportos } from "../mock/aeroportos";
 import {
   loadAuth,
   buscarExtras,
-  salvarPacote,
-  guardarPacotePendente,
 } from "../services/authClient";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
 
 const fundo =
   "https://images.unsplash.com/photo-1521292270410-a8c4d716d518?fm=jpg&q=60&w=3000&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mnx8YWxwZXMlMjBzdSVDMyVBRCVDMyVBN29zfGVufDB8fDB8fHww";
@@ -104,39 +104,77 @@ export default function DetalhesScreen() {
   const totalCarro = carroSelecionado ? carroSelecionado.precoPorDia * dias : 0;
   const valorTotal = Number(valor) + totalHotel + totalPasseio + totalCarro;
 
+  // const handleConfirmar = async () => {
+  //   const info = aeroportos[aeroChegadaIda] || {
+  //     cidade: aeroChegadaIda,
+  //     imagem: null,
+  //   };
+
+  //   const pacote = {
+  //     destino: info.cidade,
+  //     imagem: info.imagem,
+  //     dataViagem: dataPartidaIda,
+  //     viajantes: Number(adultos) + Number(criancas),
+  //     ciaAerea: ciaAerea,
+  //     hotel: hotelSelecionado ? hotelSelecionado.nome : null,
+  //     hotelValor: hotelSelecionado ? hotelSelecionado.precoPorNoite : null,
+  //     carro: carroSelecionado ? carroSelecionado.modelo : null,
+  //     carroValor: carroSelecionado ? totalCarro : null,
+  //     passeio: passeioSelecionado ? passeioSelecionado.titulo : null,
+  //     passeioValor: passeioSelecionado ? passeioSelecionado.preco : null,
+  //     valorVoo: Number(valor),
+  //   };
+
+  //   const auth = await loadAuth();
+  //   if (!auth) {
+  //     await guardarPacotePendente(pacote);
+  //     navigation.navigate(Routes.AUTH);
+  //     return;
+  //   }
+
+  //   try {
+  //     await salvarPacote(pacote);
+  //     navigation.navigate(Routes.PERFIL);
+  //   } catch (e) {
+  //     setErro(e.message);
+  //   }
+  // };
   const handleConfirmar = async () => {
     const info = aeroportos[aeroChegadaIda] || {
       cidade: aeroChegadaIda,
       imagem: null,
     };
 
-    const pacote = {
+    const novoPacote = {
+      id: Date.now(),
       destino: info.cidade,
       imagem: info.imagem,
       dataViagem: dataPartidaIda,
-      viajantes: Number(adultos) + Number(criancas),
+      viajantes: (Number(adultos) || 1) + (Number(criancas) || 0),
+      valor: Number(valor) + totalCarro,
+      status: "Confirmado",
       ciaAerea: ciaAerea,
       hotel: hotelSelecionado ? hotelSelecionado.nome : null,
-      hotelValor: hotelSelecionado ? hotelSelecionado.precoPorNoite : null,
       carro: carroSelecionado ? carroSelecionado.modelo : null,
-      carroValor: carroSelecionado ? totalCarro : null,
       passeio: passeioSelecionado ? passeioSelecionado.titulo : null,
-      passeioValor: passeioSelecionado ? passeioSelecionado.preco : null,
-      valorVoo: Number(valor),
     };
 
     const auth = await loadAuth();
+
     if (!auth) {
-      await guardarPacotePendente(pacote);
+      await AsyncStorage.setItem("pacote_pendente", JSON.stringify(novoPacote));
       navigation.navigate(Routes.AUTH);
       return;
     }
 
     try {
-      await salvarPacote(pacote);
+      const chave = `pacotes_${auth.email}`;
+      const existentes = await AsyncStorage.getItem(chave);
+      const lista = existentes ? JSON.parse(existentes) : [];
+      await AsyncStorage.setItem(chave, JSON.stringify([...lista, novoPacote]));
       navigation.navigate(Routes.PERFIL);
     } catch (e) {
-      setErro(e.message);
+      setErro("Não foi possível salvar o pacote.");
     }
   };
 

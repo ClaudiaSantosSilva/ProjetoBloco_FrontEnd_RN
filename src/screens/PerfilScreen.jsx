@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { CameraView } from "expo-camera";
 import {
   View,
   Text,
@@ -11,11 +12,10 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   loadAuth,
   clearAuth,
-  listarPacotes,
-  cancelarPacote,
 } from "../services/authClient";
 import { colors, fundoViagem } from "../theme";
 import Routes from "../routes/Routes";
@@ -56,26 +56,58 @@ export default function PerfilScreen() {
   const [auth, setAuth] = useState(null);
   const [pacotes, setPacotes] = useState([]);
   const [hasPermission, setHasPermission] = useState(null);
-  const [cameraRef, setCameraRef] = useState(null);
+  const [cameraAberta, setCameraAberta] = useState(false);
   const [photoUri, setPhotoUri] = useState(null);
-
+  const cameraRef = useRef(null);
+  // const [hasPermission, setHasPermission] = useState(null);
+  // const [cameraRef, setCameraRef] = useState(null);
+  // const [photoUri, setPhotoUri] = useState(null);
   useEffect(() => {
-    (async () => {
+    const pedirPermissao = async () => {
       const { status } = await Camera.requestCameraPermissionsAsync();
       setHasPermission(status === "granted");
-    })();
+    };
+    pedirPermissao();
   }, []);
 
-  if (hasPermission === null) return <View />;
-  if (hasPermission === false) return <Text>Permissão negada</Text>;
+  const tirarFoto = async () => {
+    if (cameraRef.current) {
+      const photo = await cameraRef.current.takePictureAsync({ quality: 0.7 });
+      setPhotoUri(photo.uri);
+      setCameraAberta(false);
+    }
+  };
+  // useEffect(() => {
+  //   (async () => {
+  //     const { status } = await Camera.requestCameraPermissionsAsync();
+  //     setHasPermission(status === "granted");
+  //   })();
+  // }, []);
 
+  // if (hasPermission === null) return <View />;
+  // if (hasPermission === false) return <Text>Permissão negada</Text>;
+
+  // useEffect(() => {
+  //   const carregar = async () => {
+  //     const dados = await loadAuth();
+  //     setAuth(dados);
+  //     try {
+  //       const lista = await listarPacotes();
+  //       setPacotes(lista);
+  //     } catch {
+  //       setPacotes([]);
+  //     }
+  //   };
+  //   carregar();
+  // }, []);
   useEffect(() => {
     const carregar = async () => {
       const dados = await loadAuth();
       setAuth(dados);
       try {
-        const lista = await listarPacotes();
-        setPacotes(lista);
+        const chave = dados ? `pacotes_${dados.email}` : "pacotes_guest";
+        const salvo = await AsyncStorage.getItem(chave);
+        setPacotes(salvo ? JSON.parse(salvo) : []);
       } catch {
         setPacotes([]);
       }
@@ -91,10 +123,22 @@ export default function PerfilScreen() {
     .filter((pacote) => pacote.status !== "Cancelado")
     .reduce((total, pacote) => total + pacote.valor, 0);
 
+  // const aoCancelar = async (id) => {
+  //   try {
+  //     const atualizado = await cancelarPacote(id);
+  //     setPacotes((atuais) => atuais.map((p) => (p.id === id ? atualizado : p)));
+  //   } catch {
+  //     return;
+  //   }
+  // };
   const aoCancelar = async (id) => {
     try {
-      const atualizado = await cancelarPacote(id);
-      setPacotes((atuais) => atuais.map((p) => (p.id === id ? atualizado : p)));
+      const chave = auth ? `pacotes_${auth.email}` : "pacotes_guest";
+      const atualizados = pacotes.map((p) =>
+        p.id === id ? { ...p, status: "Cancelado" } : p
+      );
+      await AsyncStorage.setItem(chave, JSON.stringify(atualizados));
+      setPacotes(atualizados);
     } catch {
       return;
     }
@@ -131,26 +175,40 @@ export default function PerfilScreen() {
             <View style={styles.userHeader}>
               <View style={styles.avatar}>
                 {photoUri ? (
-                  <Image
-                    source={{ uri: photoUri }}
-                    //style={{ width: 100, height: 100, borderRadius: 50 }}
-                    style={styles.photo}
-                  />
+                  <Image source={{ uri: photoUri }} style={styles.photo} />
                 ) : (
                   <Text style={styles.avatarTexto}>{iniciais}</Text>
                 )}
 
-                <Camera style={{ flex: 1 }} ref={setCameraRef} />
-                <Button
-                  ariaLabel="Tirar Foto"
-                  onPress={async () => {
-                    if (cameraRef) {
-                      const photo = await cameraRef.takePictureAsync();
-                      setPhotoUri(photo.uri);
-                    }
-                  }}
-                />
+                {hasPermission && (
+                  <Pressable
+                    style={styles.cameraIcone}
+                    onPress={() => setCameraAberta(true)}
+                    accessibilityLabel="Adicionar foto de perfil"
+                  >
+                    <Ionicons name="camera" size={14} color="#fff" />
+                  </Pressable>
+                )}
               </View>
+
+              {/* Modal da câmera */}
+              {cameraAberta && (
+                <View style={styles.cameraModal}>
+                  <CameraView style={styles.camera} ref={cameraRef} facing="front">
+                    <SafeAreaView style={styles.cameraControles}>
+                      <Pressable
+                        style={styles.cameraFechar}
+                        onPress={() => setCameraAberta(false)}
+                      >
+                        <Ionicons name="close" size={26} color="#fff" />
+                      </Pressable>
+                      <Pressable style={styles.cameraBotao} onPress={tirarFoto}>
+                        <View style={styles.cameraBotaoInterno} />
+                      </Pressable>
+                    </SafeAreaView>
+                  </CameraView>
+                </View>
+              )}
               <View style={styles.userInfo}>
                 <Text style={styles.userNome}>{nomeUsuario}</Text>
                 <Text style={styles.userEmail}>{emailUsuario}</Text>
@@ -589,5 +647,63 @@ const styles = StyleSheet.create({
   },
   cancelTextoDisabled: {
     color: "rgba(15,30,15,0.45)",
+  },
+  cameraIcone: {
+  position: "absolute",
+  bottom: 0,
+  right: 0,
+  width: 28,
+  height: 28,
+  borderRadius: 14,
+  backgroundColor: colors.verde,
+  alignItems: "center",
+  justifyContent: "center",
+  borderWidth: 2,
+  borderColor: colors.branco,
+  },
+  cameraModal: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 99,
+    backgroundColor: "#000",
+  },
+  camera: {
+    flex: 1,
+  },
+  cameraControles: {
+    flex: 1,
+    justifyContent: "flex-end",
+    alignItems: "center",
+    paddingBottom: 40,
+    gap: 20,
+  },
+  cameraFechar: {
+    position: "absolute",
+    top: 60,
+    right: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cameraBotao: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: 4,
+    borderColor: colors.branco,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cameraBotaoInterno: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.branco,
   },
 });

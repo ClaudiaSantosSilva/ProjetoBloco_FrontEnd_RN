@@ -33,12 +33,14 @@ export default function Card({ titulo, descricao, pontuacao, valor, imagem }) {
 
 const styles = StyleSheet.create({
   cardContainer: {
-    width: 342,
+    width: '100%',
+    maxWidth: 342,
     height: 134,
     borderRadius: 32,
     backgroundColor: colors.verdeClaro2,
     flexDirection: "row",
     overflow: "hidden",
+    padding: 10,
   },
   cardImage: {
     width: 121.5,
