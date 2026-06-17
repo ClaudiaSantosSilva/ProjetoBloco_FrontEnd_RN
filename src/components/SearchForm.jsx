@@ -194,6 +194,8 @@ export default function SearchForm() {
               onChangeText={setDataIda}
               autoCorrect={false}
               autoCapitalize="none"
+              type="date"
+              inputMode="numeric"
             />
           </View>
         </View>
@@ -214,6 +216,8 @@ export default function SearchForm() {
               onChangeText={setDataVolta}
               autoCorrect={false}
               autoCapitalize="none"
+              type="date"
+              inputMode="numeric"
             />
           </View>
         </View>
@@ -426,9 +430,11 @@ const styles = StyleSheet.create({
     width: 70,
   },
   picker: {
+    color: "#000000",
     color: "rgba(255,255,255,0.95)",
     height: 40,
     width: 70,
+    backgroundColor: "rgba(255,255,255,0.85)",
   },
   divisor: {
     height: 1,

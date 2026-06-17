@@ -116,12 +116,26 @@ export async function guardarPacotePendente(pacote) {
   await AsyncStorage.setItem(PENDENTE_KEY, JSON.stringify(pacote));
 }
 
-export async function resgatarPacotePendente() {
-  const pendente = await AsyncStorage.getItem(PENDENTE_KEY);
-  if (!pendente) return;
+// export async function resgatarPacotePendente() {
+//   const pendente = await AsyncStorage.getItem(PENDENTE_KEY);
+//   if (!pendente) return;
+//   try {
+//     await salvarPacote(JSON.parse(pendente));
+//     await AsyncStorage.removeItem(PENDENTE_KEY);
+//   } catch {
+//     return;
+//   }
+// }
+export async function resgatarPacotePendente(auth) {
+  const pendente = await AsyncStorage.getItem("pacote_pendente");
+  if (!pendente || !auth) return;
   try {
-    await salvarPacote(JSON.parse(pendente));
-    await AsyncStorage.removeItem(PENDENTE_KEY);
+    const pacote = JSON.parse(pendente);
+    const chave = `pacotes_${auth.email}`;
+    const existentes = await AsyncStorage.getItem(chave);
+    const lista = existentes ? JSON.parse(existentes) : [];
+    await AsyncStorage.setItem(chave, JSON.stringify([...lista, pacote]));
+    await AsyncStorage.removeItem("pacote_pendente");
   } catch {
     return;
   }
